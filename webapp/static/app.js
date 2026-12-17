@@ -2533,7 +2533,7 @@ function saveLiveHistory(draft = false, session = liveSaveId) {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ source_lines: src, translated_lines: dst,
       src_display: "Auto", dst_display: dstDisplay,
-      tokens: liveSessionTokens, ui_lang: _uiLang, session }) })
+      tokens: liveSessionTokens, ui_lang: _uiLang, session, glossary: liveGlossary() }) })
     .then((r) => { if (!draft && r && r.saved) showThanks(r.tokens); })
     .catch(() => {});
 }

@@ -533,14 +533,15 @@ def test_a_running_session_is_saved_into_one_record_and_one_file(tmp_path, monke
     r1 = save(["[17:32:00] こんにちは"], ["[17:32:00] 你好"])
     r2 = save(["[17:32:00] こんにちは", "[17:33:00] 早瀬です"], ["[17:32:00] 你好", "[17:33:00] 我是早濑"], total_tokens=9)
     assert r1["id"] == r2["id"] == "0123456789ab" and len(_records(tmp_path)) == 1
-    assert sorted(f for f in os.listdir(d) if f.endswith((".txt", ".tmp"))) == ["realtime_20261112_173139.txt"]
+    sess = os.path.join(d, "2026-11-12", "realtime_20261112_173139")     # one folder per day, one per session
+    assert sorted(f for f in os.listdir(sess) if f.endswith((".txt", ".tmp"))) == ["realtime_20261112_173139.txt"]
     text = open(r2["output_file_path"], encoding="utf-8").read()
     assert "早瀬です" in text and "我是早濑" in text and _records(tmp_path)[0]["total_tokens"] == 9
     # the stop: the recording, named after the start too, joins the same record
-    wav = tmp_path / "realtime_20261112_173139.wav"
-    wav.write_bytes(b"RIFF")
-    r3 = save(["[17:32:00] こんにちは"], ["[17:32:00] 你好"], audio_path=str(wav))
-    assert r3["id"] == r1["id"] and r3["log_file_path"] == str(wav) and len(_records(tmp_path)) == 1
+    wav = os.path.join(sess, "realtime_20261112_173139.wav")
+    open(wav, "wb").write(b"RIFF")
+    r3 = save(["[17:32:00] こんにちは"], ["[17:32:00] 你好"], audio_path=wav)
+    assert r3["id"] == r1["id"] and r3["log_file_path"] == wav and len(_records(tmp_path)) == 1
     # an id that is not a live session's own is not taken: never another record overwritten
     mgr = TranslationHistoryManager(log_dir=d)
     other = dict(r1, id="aaaaaaaaaaaa", file_type="docx", input_file="a.docx")
@@ -559,7 +560,7 @@ def test_a_running_session_is_saved_into_one_record_and_one_file(tmp_path, monke
     held = save(["[17:42:00] y"], [])
     monkeypatch.setattr(th.os, "replace", real)
     assert held["output_file_path"] == later["output_file_path"] and os.path.isfile(held["output_file_path"])
-    assert not [f for f in os.listdir(d) if f.endswith(".tmp")]
+    assert not [f for f in os.listdir(sess) if f.endswith(".tmp")]
     assert mgr.get_record_by_id("aaaaaaaaaaaa")["file_type"] == "docx"
 
 
@@ -571,7 +572,7 @@ def test_a_recording_left_by_a_dead_session_joins_its_record(tmp_path, monkeypat
     d, start = str(tmp_path), datetime(2026, 11, 12, 17, 31, 39)
     rec = th.save_live_session(["[17:32:00] こんにちは"], ["[17:32:00] 你好"], "Auto", "中文", "m", True, d, d,
                                start_time=start, session_id="0123456789ab")
-    wav = tmp_path / "realtime_20261112_173139.wav"
+    wav = tmp_path / "2026-11-12" / "realtime_20261112_173139" / "realtime_20261112_173139.wav"
     wav.write_bytes(b"RIFF")
     seen = []
     monkeypatch.setattr(th, "compress_live_recording", lambda rid, log: seen.append(rid))
@@ -613,7 +614,7 @@ def test_qt_saves_every_minute_and_once_more_at_the_stop(tmp_path, monkeypatch):
     recs = _records(tmp_path)
     assert len(recs) == 1 and recs[0]["id"] == rec["id"] and shown == [1]
     assert "早瀬です" in open(recs[0]["output_file_path"], encoding="utf-8").read()
-    assert len([f for f in os.listdir(d) if f.endswith(".txt")]) == 1
+    assert len([f for _r, _d, fs in os.walk(d) for f in fs if f.endswith(".txt")]) == 1
     page._source = None
     first = page._session_id
     page._start_recording()                            # the next session is another record

@@ -1624,6 +1624,8 @@ class LivePage(ScrollArea):
         import uuid
         from datetime import datetime
         self._rec_start = datetime.now()
+        # Named once: the recording and the transcript share one name and folder.
+        self._rec_glossary = backend.live_glossary_name()
         # This session's history record, saved every minute from now on.
         self._session_id, self._autosaved = uuid.uuid4().hex[:12], None
         if getattr(self, "_autosave_timer", None) is None:
@@ -1637,9 +1639,10 @@ class LivePage(ScrollArea):
         import os
         try:
             _, result_dir, _ = backend.get_custom_paths()
-            os.makedirs(result_dir, exist_ok=True)
-            self._rec_path = os.path.join(
-                result_dir, f"realtime_{self._rec_start.strftime('%Y%m%d_%H%M%S')}.wav")
+            from core.translation_history import live_session_stem
+            self._rec_path = live_session_stem(
+                result_dir, self._rec_start, self._rec_glossary) + ".wav"
+            os.makedirs(os.path.dirname(self._rec_path), exist_ok=True)
             self._rec = _WavWriter(self._rec_path, _IN_RATE)
         except Exception as e:  # noqa: BLE001 — never block live voice on this
             self._rec, self._rec_path = None, ""
@@ -1753,7 +1756,8 @@ class LivePage(ScrollArea):
                                     result_dir, backend.history_dir(), total_tokens=tokens,
                                     cost_amount=None, cost_currency=None,
                                     start_time=self._rec_start, audio_path=audio_path,
-                                    session_id=getattr(self, "_session_id", None))
+                                    session_id=getattr(self, "_session_id", None),
+                                    glossary=getattr(self, "_rec_glossary", None))
             if draft:
                 return
             if rec and audio_path:

@@ -634,10 +634,9 @@ class TranslatePage(QStackedWidget):
                 self.on_open_interface()
             return
 
-        # Per-run output folder, named by the start datetime (to the second), so
-        # each translation task gets its own subfolder instead of all outputs
-        # piling into data/result.
-        self._run_stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        # Per-run output folder: <day>/<glossary->HH-MM-SS (backend.run_folder), so
+        # outputs don't pile up in result/ itself.
+        self._run_stamp = backend.run_folder(self.glossary_combo.currentText())
         # Detect base-name collisions; only those files need a further isolation
         # subdir nested inside the run folder.
         bases = [os.path.splitext(os.path.basename(p))[0] for p in self._files]

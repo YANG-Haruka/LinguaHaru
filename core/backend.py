@@ -944,6 +944,25 @@ def delete_glossary(glossary_name):
 _live_gloss_cache = {"key": None, "entries": []}
 
 
+def glossary_prefix(glossary):
+    """"MMC-" for a picked glossary, so a run's folder/files say which glossary it
+    used; nothing for the default one or a name not in the glossary list (a name
+    from the web page must never reach the file system unchecked)."""
+    if isinstance(glossary, str) and glossary != "Default" and glossary in get_glossary_files():
+        return glossary + "-"
+    return ""
+
+
+def run_folder(glossary=None, tag="", start=None):
+    """A run's output folder, relative to result/ (and temp/): one folder per day,
+    one per run inside it — "2026-12-17/MMC-15-34-28_1a2b3c". Everything used to
+    pile up in result/ itself."""
+    from datetime import datetime
+    start = start or datetime.now()
+    name = glossary_prefix(glossary) + start.strftime("%H-%M-%S") + (f"_{tag}" if tag else "")
+    return os.path.join(start.strftime("%Y-%m-%d"), name)
+
+
 def live_glossary_name(glossary=None):
     """The glossary real-time voice uses: the one picked on the live page (passed
     in by the web page, config "live_glossary" on the desktop), else the app's
@@ -1452,6 +1471,8 @@ def export_proofread_doc(doc_name):
         raise ValueError(f"Unsupported file type '{ext}'.")
 
     temp_dir, result_dir, log_dir = get_custom_paths()
+    result_dir = os.path.join(result_dir, run_folder())     # its own folder, like a run
+    os.makedirs(result_dir, exist_ok=True)
     translator = translator_class(
         original_copy, manifest.get("model", ""), False, "",
         manifest.get("src_lang", "en"), manifest.get("dst_lang", "en"), False,
@@ -1482,7 +1503,13 @@ def zip_results(output_paths, file_results, dest_dir=None):
     import zipfile
 
     if dest_dir is None:
-        _, dest_dir, _ = get_custom_paths()
+        # The run's own folder (the one its outputs share), not result/ itself.
+        dirs = [os.path.dirname(os.path.abspath(p)) for p in output_paths if p and os.path.exists(p)]
+        try:
+            dest_dir = os.path.commonpath(dirs) if dirs else None
+        except ValueError:      # outputs on different drives
+            dest_dir = None
+        dest_dir = dest_dir or get_custom_paths()[1]
     os.makedirs(dest_dir, exist_ok=True)
     zip_path = os.path.join(dest_dir, "translated_files.zip")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:

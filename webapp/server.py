@@ -1250,10 +1250,9 @@ def _run_translation(task_id, session_id, file_paths, model, use_online,
         return {"tokens": tt, "cost": None}
 
     total = len(file_paths)
-    # One readable, unique folder per run (start datetime + short id), so each
-    # task's outputs land in their own dir instead of all piling into the session
-    # result folder — matches the Qt desktop layout.
-    run_folder = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}_{task_id[:6]}"
+    # One folder per run, inside one per day (backend.run_folder; + a short id,
+    # several web tasks may start in the same second) — like the desktop app.
+    run_folder = backend.run_folder(glossary_name, task_id[:6])
     file_ids = [uuid.uuid4().hex for _ in file_paths]
     _precreate_web_batch(session_id, task_id, file_paths, file_ids, model,
                          use_online, src_lang, dst_lang, glossary_name, bilingual_flags)
@@ -1287,7 +1286,7 @@ def _run_translation(task_id, session_id, file_paths, model, use_online,
             out_slot[idx] = _translate_one(
                 task_id, session_id, fp, model, use_online, src_lang,
                 dst_lang, glossary_name, bilingual_flags, on_progress,
-                run_subdir=(f"{run_folder}/{idx}" if need_iso else run_folder),
+                run_subdir=(os.path.join(run_folder, str(idx)) if need_iso else run_folder),
                 translation_id=file_ids[idx], batch_id=task_id, batch_size=total,
                 client_events=(client_events if idx == 0 else None))
             res_slot[idx] = (name, "success", "")
@@ -1723,7 +1722,7 @@ def _run_resume_batch(task_id, session_id, recs, ui_lang="en"):
                     TASKS[task_id]["ended_at"] = time.time()
 
     total = len(recs)
-    run_folder = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}_{task_id[:6]}"
+    run_folder = backend.run_folder(tag=task_id[:6])
     outputs, file_results = [], []
     last_model, last_online = "", False
     try:
@@ -2690,7 +2689,8 @@ def live_save_history(payload: dict, request: Request):
         src, dst, payload.get("src_display", "Auto"),
         payload.get("dst_display", ""), model, use_online, result_dir, log_dir,
         total_tokens=tokens, cost_amount=cost_amount, cost_currency=cost_currency,
-        session_id=session_id if isinstance(session_id, str) else None)
+        session_id=session_id if isinstance(session_id, str) else None,
+        glossary=backend.live_glossary_name(payload.get("glossary")))
     return {"saved": bool(rec), "tokens": tokens,
             "cost": ({"amount": cost_amount, "symbol": cost_symbol, "currency": cost_currency}
                      if cost_amount is not None else None)}

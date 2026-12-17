@@ -25,9 +25,40 @@ from core.log_config import app_logger
 # look inside it or it never removes anything.
 _SESSION_DIR = re.compile(r"[0-9a-f]{12,32}\Z")
 # A run's own output folder: "2026-11-09_15-34-28" (desktop) or the same with the
-# task's short id (web, inside the session's folder). Nothing else in a result
-# folder is the app's to delete by size.
+# task's short id (web, inside the session's folder); since 7.4.3 a run sits in a
+# day folder, "2026-12-17/15-34-28" or "2026-12-17/MMC-15-34-28_1a2b3c" (glossary
+# first). Nothing else in a result folder is the app's to delete by size — a
+# live session's "realtime_…" folder included.
 _RUN_DIR = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(_[0-9a-f]{6})?\Z")
+_DAY_DIR = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+_DAY_RUN = re.compile(r"(?:.+-)?\d{2}-\d{2}-\d{2}(_[0-9a-f]{6})?\Z")     # only inside a day folder
+
+
+def _is_run(p):
+    name, parent = os.path.basename(p), os.path.basename(os.path.dirname(p))
+    return os.path.isdir(p) and bool(
+        _RUN_DIR.match(name) or (_DAY_DIR.match(parent) and _DAY_RUN.match(name)))
+
+
+def _drop_empty_day(p):
+    """After deleting run `p`: its day folder too, once nothing is left in it."""
+    day = os.path.dirname(p)
+    if _DAY_DIR.match(os.path.basename(day)):
+        try:
+            os.rmdir(day)
+        except OSError:
+            pass
+
+
+def _undated(paths):
+    """Day folders replaced by the runs inside them."""
+    out = []
+    for p in paths:
+        if _DAY_DIR.match(os.path.basename(p)) and os.path.isdir(p):
+            out += [os.path.join(p, n) for n in os.listdir(p)]
+        else:
+            out.append(p)
+    return out
 
 # Working folders and inputs of the tasks running in THIS process (hold/release,
 # set by BaseTranslator.process). History protects a task that can be continued,
@@ -164,8 +195,9 @@ def prune_results(result_dir, max_size_mb=0, keep_newest=3, min_age_s=3600):
         else:
             paths.append(p)
     entries = []
+    paths = _undated(paths)
     for p in paths:
-        if not (_RUN_DIR.match(os.path.basename(p)) and os.path.isdir(p)):
+        if not _is_run(p):
             continue
         try:
             entries.append((p, _entry_size(p), os.path.getmtime(p)))
@@ -185,6 +217,7 @@ def prune_results(result_dir, max_size_mb=0, keep_newest=3, min_age_s=3600):
                 os.remove(p)
             else:
                 shutil.rmtree(p, ignore_errors=True)
+                _drop_empty_day(p)
             total -= s
             removed += 1
         except OSError as e:
@@ -214,7 +247,7 @@ def _run_entries(root):
             out += [os.path.join(p, n) for n in os.listdir(p)]
         else:
             out.append(p)
-    return [p for p in out if os.path.isdir(p) or p.endswith(_SIDECARS)]
+    return [p for p in _undated(out) if os.path.isdir(p) or p.endswith(_SIDECARS)]
 
 
 def _resumable():
@@ -332,6 +365,7 @@ def prune_temp(temp_dir, max_size_mb=0, keep_newest=3, protect=(), min_age_s=0):
         try:
             if os.path.isdir(d):
                 shutil.rmtree(d)
+                _drop_empty_day(d)
             else:
                 os.remove(d)
             total -= size

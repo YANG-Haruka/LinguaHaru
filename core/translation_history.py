@@ -443,6 +443,15 @@ def create_translation_record(
     }
 
 
+def live_session_stem(result_dir, start_time, glossary=None):
+    """Where a live session's transcript and recording go, without the extension:
+    result/<day>/MMC-realtime_20261217_160118/MMC-realtime_20261217_160118 (the
+    glossary's name first when one is picked; see backend.glossary_prefix)."""
+    from core.backend import glossary_prefix
+    stem = f"{glossary_prefix(glossary)}realtime_{start_time.strftime('%Y%m%d_%H%M%S')}"
+    return os.path.join(result_dir, start_time.strftime("%Y-%m-%d"), stem, stem)
+
+
 def save_live_session(
     source_lines: List[str],
     translated_lines: List[str],
@@ -459,6 +468,7 @@ def save_live_session(
     cost_currency: Optional[str] = None,
     audio_path: str = "",
     session_id: Optional[str] = None,
+    glossary: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Persist a real-time-voice session: write a bilingual transcript file and
     add a history record (file_type 'realtime'). Source/translated lines are the
@@ -517,9 +527,11 @@ def save_live_session(
     leftover = [ln for rem in out_by_ts.values() for ln in rem]
     body.extend(leftover)
 
-    os.makedirs(result_dir, exist_ok=True)
-    name = f"realtime_{(start_time if session_id else end_time).strftime('%Y%m%d_%H%M%S')}.txt"
-    out_path = os.path.join(result_dir, name)
+    # A later save keeps the first save's file, even if the glossary changed since.
+    out_path = (old or {}).get("output_file_path") or (
+        live_session_stem(result_dir, start_time if session_id else end_time, glossary) + ".txt")
+    name = os.path.basename(out_path)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp = f"{out_path}.{uuid.uuid4().hex[:8]}.tmp"     # of its own: two saves may overlap
     try:
         # Whole or not at all: this file is rewritten every minute of a meeting.
