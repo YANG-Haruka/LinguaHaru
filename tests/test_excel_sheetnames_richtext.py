@@ -62,3 +62,19 @@ def test_rich_text_runs_kept(tmp_path):
     a2 = ws["A2"].value              # single-font rich cell keeps its font when translated
     assert isinstance(a2, CellRichText) and str(a2) == "逾期金额"
     assert a2[0].font.b and a2[0].font.color.rgb == "FFFF0000"
+
+
+def test_sheet_refs_rewritten_when_workbook_has_images(tmp_path):
+    # A picture in the workbook (xl/media/*.png, not UTF-8) used to abort the
+    # whole rewrite, leaving formulas pointing at the old sheet name (#REF!).
+    import zipfile
+    from core.pipelines.excel_translation_pipeline import _rewrite_sheet_refs
+    png = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+    path = str(tmp_path / "book.xlsx")
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("xl/worksheets/sheet1.xml", "<worksheet><c><f>旧表!A1+1</f></c></worksheet>")
+        z.writestr("xl/media/image1.png", png)
+    _rewrite_sheet_refs(path, {"旧表": "Old sheet"})
+    with zipfile.ZipFile(path) as z:
+        assert "<f>'Old sheet'!A1+1</f>" in z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert z.read("xl/media/image1.png") == png

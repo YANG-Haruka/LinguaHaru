@@ -91,16 +91,15 @@ def _rewrite_sheet_refs(result_path, renames):
         parts = {n: z.read(n) for n in z.namelist()}
     touched = False
     for n, b in parts.items():
-        if not n.startswith("xl/") or n.startswith("xl/sharedStrings"):
+        # Only XML parts: embedded images (xl/media/*.png) are not UTF-8.
+        if not n.startswith("xl/") or n.startswith("xl/sharedStrings") or not n.endswith((".xml", ".rels")):
             continue
         s = b.decode("utf-8")
         if n.endswith(".rels"):
             t = rels_re.sub(lambda m: m.group(1) + _fix(m.group(2), attr=True) + '"', s)
-        elif n.endswith(".xml"):
+        else:
             t = tag_re.sub(lambda m: m.group(1) + _fix(m.group(3)) + m.group(4), s)
             t = attr_re.sub(_attr, t)
-        else:
-            continue
         if t != s:
             parts[n] = t.encode("utf-8")
             touched = True
