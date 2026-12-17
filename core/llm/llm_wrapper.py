@@ -111,6 +111,72 @@ def cache_store_validated(segment, translated_results, model, system_prompt,
         app_logger.warning(f"TM store skipped: {e}")
 
 
+# A model can return every id of a batch with the texts moved up by one (it
+# merged or skipped an item). Nothing in the texts gives that away when they are
+# short labels: on a sheet of field names ("Material", "Net weight", ...) the
+# content checks (_batch_misaligned) caught 2 of 1600 simulated slips, and the
+# rest went into the wrong cells with nothing reported missing (issue #80). So
+# every few items a code to be copied as it is goes along: after a slip it
+# comes back under another id.
+_CHECK_EVERY = 10
+
+
+def _add_checks(segment):
+    """(segment with check items, [(ids since the last check, check id, code)]);
+    the segment itself and [] when it is no {id: text} batch of 3 items or more."""
+    import zlib
+    items = _seg_items(segment)
+    if not items or len(items) < 3:
+        return segment, []
+    out, checks, ids = {}, [], []
+    for n, (k, v) in enumerate(items.items(), 1):
+        out[k] = v
+        ids.append(k)
+        if n % _CHECK_EVERY == 0 or n == len(items):
+            # from the content: the same batch makes the same prompt (provider cache)
+            code = f"{zlib.crc32(f'{n}|{k}|{v}'.encode('utf-8')):08X}"
+            check_id = f"chk{len(checks) + 1}"
+            out[check_id] = code
+            checks.append((ids, check_id, code))
+            ids = []
+    return f"```json\n{json.dumps(out, ensure_ascii=False, indent=4)}\n```", checks
+
+
+def _drop_unaligned(reply, checks):
+    """Take the check items out of a reply, and with them every stretch whose
+    checks did not come back in place: those ids are missing then, and the
+    caller translates them again in a smaller batch. A stretch counts when the
+    check before it and the one after it are right and none of its ids is
+    missing or empty (its neighbours may hold that text). A model that copied no
+    code at all proves nothing: its reply is judged by its content, as before."""
+    if not checks or not isinstance(reply, str):
+        return reply
+    from core.engine.translation_checker import _loads_lenient
+    data = _loads_lenient(reply)
+    if data is None:
+        return reply
+    code_of = lambda v: re.sub(r"[^0-9A-Z]", "", v.upper()) if isinstance(v, str) else ""
+    everything = "\n".join(code_of(v) for v in data.values())
+    codes = [code for _ids, _cid, code in checks]
+    got = {cid: code_of(data.pop(cid, None)) for _ids, cid, _code in checks}
+    if not any(c in everything for c in codes):
+        return json.dumps(data, ensure_ascii=False)
+    dropped, before_ok = 0, True
+    for ids, cid, code in checks:
+        ok = got[cid] == code
+        texts = [data.get(k) for k in ids]
+        if not (before_ok and ok and all(isinstance(t, str) and t.strip() for t in texts)) \
+                or any(c in code_of(t) for t in texts for c in codes):
+            dropped += len(ids)
+            for k in ids:
+                data.pop(k, None)
+        before_ok = ok
+    if dropped:
+        app_logger.warning(f"Batch out of step with its ids: {dropped} of "
+                           f"{sum(len(ids) for ids, _c, _d in checks)} items will be translated again")
+    return json.dumps(data, ensure_ascii=False)
+
+
 def _mask_segment(segment):
     """Mask machine tokens in each value of a {count: text} segment.
 
@@ -215,6 +281,7 @@ def translate_text(segments, previous_text, model, use_online, api_key, system_p
 
     # PRE-LLM placeholder masking: protect machine tokens (printf specifiers,
     # ${vars}, single-brace ICU placeholders) from being translated/altered.
+    segments, _checks = _add_checks(segments)
     segments, _ph_mapping = _mask_segment(segments)
 
     # Build the prompt ONCE (identical across transport retries -> also helps the
@@ -288,6 +355,7 @@ def translate_text(segments, previous_text, model, use_online, api_key, system_p
                     app_logger.info(f"Translation succeeded on transport attempt {attempt}")
                 if _ph_mapping:
                     translation_result = _unmask_reply(translation_result, _ph_mapping)
+                translation_result = _drop_unaligned(translation_result, _checks)
                 # NOTE: the TM is written by the CALLER *after* validation
                 # (cache_store_validated), never here — an unvalidated reply (wrong
                 # language / repetition / dropped placeholder) must not pollute it.
@@ -719,8 +787,9 @@ def polish_translation(translated_json, dst_lang, model, use_online, api_key, ch
         f"the SAME keys (do not add, remove, or rename keys), no Markdown code fences. "
         f"Keep every placeholder, variable, tag, escape sequence, URL, number, and code "
         f"fragment EXACTLY as it is.")
+    to_polish, checks = _add_checks(translated_json)     # this pass can slip by one as well
     messages = [{"role": "system", "content": system_prompt},
-                {"role": "user", "content": "Polish the values and output only the JSON:\n" + translated_json}]
+                {"role": "user", "content": "Polish the values and output only the JSON:\n" + to_polish}]
     if callable(check_stop):
         check_stop()
     try:
@@ -741,7 +810,7 @@ def polish_translation(translated_json, dst_lang, model, use_online, api_key, ch
     if not m:
         return translated_json, usage
     try:
-        polished = _json.loads(m.group(0))
+        polished = _json.loads(_drop_unaligned(m.group(0), checks))
     except ValueError:
         return translated_json, usage
     if not isinstance(polished, dict) or set(polished.keys()) != set(orig.keys()):

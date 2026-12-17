@@ -4,7 +4,7 @@
 #   - Qt   : requirements/qt.txt   (PySide6 + Fluent Widgets)
 
 # Document processing
-openpyxl>=3.0.10
+openpyxl>=3.1.0    # 3.1 brought openpyxl.cell.rich_text; with 3.0 no .xlsx could be translated (issue #80)
 xlwings>=0.33.11
 python-docx>=1.1.0
 python-pptx>=1.0.0

@@ -141,14 +141,17 @@ def get_translator_class(
         module = import_module(module_name)
         translator_class = getattr(module, class_name)
     except (ImportError, AttributeError) as e:
-        # Don't fail silently: a missing bundled dep here surfaces to the user as
-        # the misleading "Unsupported file type" — log the real cause.
+        # Said as what it is: returning None showed the user "Unsupported file
+        # type '.xlsx'" for an openpyxl too old to have rich text (issue #80).
         import traceback
         from core.log_config import app_logger
         app_logger.error(f"Translator load failed for '{file_extension}' "
                          f"({module_path}): {type(e).__name__}: {e}\n"
                          + traceback.format_exc())
-        return None
+        raise RuntimeError(
+            f"'{file_extension}' files cannot be translated: a library is missing or "
+            f"too old ({type(e).__name__}: {e}). Update the dependencies "
+            f"(pip install -U -r requirements/base.txt) or use the latest portable package.") from e
 
     ext = file_extension.lower()
     if ext == ".xlsx":

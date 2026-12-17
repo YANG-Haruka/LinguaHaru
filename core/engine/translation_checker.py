@@ -414,8 +414,24 @@ def is_translation_valid(original, translated, src_lang, dst_lang):
     if dst_lang in non_latin_langs:
         if not detect_language_characters(translated, dst_lang):
             return False
+    elif _mostly_cjk(translated):
+        # Nothing checked a Latin-script target: "translations" into English that
+        # were Chinese source text — other cells' text, slipped by a model
+        # (issue #80) — passed as valid. The last round keeps such output as
+        # needs_review, so a cell is never left empty.
+        return False
 
     return True
+
+
+_CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
+
+
+def _mostly_cjk(text):
+    """True when Chinese/Japanese/Korean characters make up at least half of the
+    letters (a name or term kept in a translated sentence is fine)."""
+    letters = [c for c in text or "" if c.isalpha()]
+    return len(letters) >= 2 and 2 * len(_CJK_RE.findall(text)) >= len(letters)
 
 def process_translation_results(original_text, translated_text, SRC_SPLIT_JSON_PATH, RESULT_SPLIT_JSON_PATH, FAILED_JSON_PATH, src_lang, dst_lang, last_try=False, needs_review_path=None):
     """
