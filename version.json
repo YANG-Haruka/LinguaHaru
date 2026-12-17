@@ -1,19 +1,19 @@
 {
-    "version": "7.4.2",
+    "version": "7.4.3",
     "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/latest",
-    "notes": "7.4.2: fixes Excel translations where many cells got a neighbouring cell's text when the model slipped in a batch (#80); openpyxl 3.1 is now required. / 7.4.2：修复 Excel 翻译后大量字段错位（模型在一批里漏掉条目时，后面的译文整体写进别的格子，#80）；openpyxl 最低版本改为 3.1。",
+    "notes": "7.4.3: results sorted into one folder per day and per run (glossary name first); Excel formulas no longer turn into #REF! after sheet names are translated in workbooks with pictures. / 7.4.3：结果按天、按次分文件夹存放（选了词汇表时以词汇表名开头）；带图片的 Excel 表格，工作表名翻译后公式不再变成 #REF!。",
     "assets": {
         "web": {
-            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.2/LinguaHaru-7.4.2-web-portable.zip",
-            "sha256": "97241b214ee7bb57785764cd3cebf76cce68503c4bc442b35cefec486a8602e3"
+            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.3/LinguaHaru-7.4.3-web-portable.zip",
+            "sha256": "dcd453ad952c01a8c7d044d7b4f0a0afc31b83169ebf37aaa2b122b97900fd60"
         },
         "desktop": {
-            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.2/LinguaHaru-7.4.2-desktop-portable.zip",
-            "sha256": "84551a78144216cb84eb696fa56adddbcd0e704fa37cd33cd3420c9ec60b3b6a"
+            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.3/LinguaHaru-7.4.3-desktop-portable.zip",
+            "sha256": "0508f6b1eace40b03856b3923ae7bf997c82af386e33d8c164987cedefa236b4"
         },
         "desktop-mac": {
-            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.2/LinguaHaru-7.4.2-desktop-mac.zip",
-            "sha256": "6050b4be6c5166eb761009e83625d9407709f8468e8ecad79817c36c7f38128a"
+            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.3/LinguaHaru-7.4.3-desktop-mac.zip",
+            "sha256": "de4e988861d72e82fd5d48ce73f0564636f4c6fab77d48b2eac4d5e98384720a"
         }
     }
 }
