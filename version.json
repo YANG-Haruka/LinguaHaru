@@ -1,19 +1,19 @@
 {
-    "version": "7.4.1",
+    "version": "7.4.2",
     "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/latest",
-    "notes": "7.4.1: on the desktop a real-time voice session no longer stops when another page is opened. 7.4: long-running use — memory, GPU memory, disk and the interface no longer grow with the length of a meeting, a video or a document. / 7.4.1：桌面版实时语音进行中切换到其它页面不再停止会话。7.4：长时间运行专项——内存、显存、磁盘和界面不再随会议、视频、文档的长度增长。",
+    "notes": "7.4.2: fixes Excel translations where many cells got a neighbouring cell's text when the model slipped in a batch (#80); openpyxl 3.1 is now required. / 7.4.2：修复 Excel 翻译后大量字段错位（模型在一批里漏掉条目时，后面的译文整体写进别的格子，#80）；openpyxl 最低版本改为 3.1。",
     "assets": {
         "web": {
-            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.1/LinguaHaru-7.4.1-web-portable.zip",
-            "sha256": "32e225bcd453d6e93ecd7ad308109227d146b93d2ca68e36e6f1aa72a1aef90f"
+            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.2/LinguaHaru-7.4.2-web-portable.zip",
+            "sha256": "97241b214ee7bb57785764cd3cebf76cce68503c4bc442b35cefec486a8602e3"
         },
         "desktop": {
-            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.1/LinguaHaru-7.4.1-desktop-portable.zip",
-            "sha256": "cfee17b1c3073dfb1296942f9a44c3eae8430c64b3995d7cfa8b76486b4c8199"
+            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.2/LinguaHaru-7.4.2-desktop-portable.zip",
+            "sha256": "84551a78144216cb84eb696fa56adddbcd0e704fa37cd33cd3420c9ec60b3b6a"
         },
         "desktop-mac": {
-            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.1/LinguaHaru-7.4.1-desktop-mac.zip",
-            "sha256": "e68a4f71936224ca1ffc4ad57bc8ef8971595efd797d5acdf602dffc98bb5349"
+            "url": "https://github.com/YANG-Haruka/LinguaHaru/releases/download/v7.4.2/LinguaHaru-7.4.2-desktop-mac.zip",
+            "sha256": "6050b4be6c5166eb761009e83625d9407709f8468e8ecad79817c36c7f38128a"
         }
     }
 }
